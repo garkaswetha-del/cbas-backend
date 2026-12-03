@@ -97,11 +97,14 @@ import { HrInductionProgress } from './hr/entities/hr-induction-progress.entity'
         // synchronize:true era, so migrations alone cannot build a schema from
         // nothing. Never disable this against a real/shared database.
         const migrationsRun = config.get<string>('TYPEORM_MIGRATIONS_RUN') !== 'false';
+        // Defaults to true (unchanged behavior for Neon/Railway, which require SSL).
+        // Set DB_SSL=false for self-hosted Postgres that doesn't support SSL.
+        const useSsl = config.get<string>('DB_SSL') !== 'false';
         if (databaseUrl) {
           return {
             type: 'postgres',
             url: databaseUrl,
-            ssl: { rejectUnauthorized: false },
+            ssl: useSsl ? { rejectUnauthorized: false } : false,
             extra: { max: 40 },
             entities,
             synchronize: syncSchema,
