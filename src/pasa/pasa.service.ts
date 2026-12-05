@@ -402,9 +402,54 @@ export class PasaService {
     const amePerSubject = getAMEBandsPerSubject(assessedAll);
     const { total_students: uniqueStudents, toppers, needsAttention } = getStudentRankings(assessedAll, 10);
 
+    // Full per-student ranking with a per-subject breakdown — what the class teacher's
+    // own "Student Rankings" table renders (one row per student, not just top/bottom N).
+    const studentSubjectMap: Record<string, { student_id: string; student_name: string; subjects: Record<string, { percentage: number | null; is_absent: boolean }> }> = {};
+    allMarks.forEach(m => {
+      if (!studentSubjectMap[m.student_id]) {
+        studentSubjectMap[m.student_id] = { student_id: m.student_id, student_name: m.student_name, subjects: {} };
+      }
+      studentSubjectMap[m.student_id].subjects[m.subject] = {
+        percentage: m.is_absent || m.percentage === null ? null : +m.percentage,
+        is_absent: m.is_absent,
+      };
+    });
+    const students_ranked = Object.values(studentSubjectMap)
+      .map(s => {
+        const vals = Object.values(s.subjects).filter(v => !v.is_absent && v.percentage !== null).map(v => v.percentage as number);
+        return { ...s, grand_percentage: avg(vals) };
+      })
+      .sort((a, b) => b.grand_percentage - a.grand_percentage)
+      .map((s, i) => ({ ...s, rank: i + 1 }));
+
+    // Advancing/retracting vs the immediately preceding exam type (only meaningful for a single selected exam)
+    let advancing: { student_name: string; change: number }[] = [];
+    let retracting: { student_name: string; change: number }[] = [];
+    if (exam_type) {
+      const idx = EXAM_ORDER.indexOf(exam_type);
+      if (idx > 0) {
+        const prevExamType = EXAM_ORDER[idx - 1];
+        const prevMarks = await this.marksRepo.find({ where: { grade, section, academic_year, exam_type: prevExamType, is_active: true } });
+        const prevByStudent: Record<string, number[]> = {};
+        prevMarks.filter(m => !m.is_absent && m.percentage !== null).forEach(m => { (prevByStudent[m.student_id] ||= []).push(+(m.percentage ?? 0)); });
+        students_ranked.forEach(s => {
+          const prevVals = prevByStudent[s.student_id];
+          if (!prevVals?.length) return;
+          const change = +(s.grand_percentage - avg(prevVals)).toFixed(2);
+          if (change > 0) advancing.push({ student_name: s.student_name, change });
+          else if (change < 0) retracting.push({ student_name: s.student_name, change });
+        });
+        advancing.sort((a, b) => b.change - a.change);
+        retracting.sort((a, b) => a.change - b.change);
+      }
+    }
+
     return {
       grade, section, academic_year, exam_type, subjects, subjectSummary,
       unique_students_assessed: uniqueStudents,
+      total_students: students.length,
+      section_avg: overall_avg,
+      students_ranked, advancing, retracting,
       overall_avg, pass_rate, amePerStudent, amePerSubject, examTypeTrend,
       strongest_subject: rankedSubjects[0] ? { subject: rankedSubjects[0].subject, avg: rankedSubjects[0].avg_percentage } : null,
       weakest_subject: rankedSubjects[rankedSubjects.length - 1] ? { subject: rankedSubjects[rankedSubjects.length - 1].subject, avg: rankedSubjects[rankedSubjects.length - 1].avg_percentage } : null,
