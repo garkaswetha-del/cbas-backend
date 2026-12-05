@@ -98,6 +98,23 @@ export class PasaController {
     return this.pasaService.getSchoolDashboard(academic_year || '2025-26', exam_type);
   }
 
+  @Get('dashboard/range')
+  getMarkRangeCount(
+    @Query('academic_year') academic_year: string,
+    @Query('min') min: string,
+    @Query('max') max: string,
+    @Query('exam_type') exam_type: string,
+    @Query('grade') grade: string,
+    @Query('section') section: string,
+    @Query('subject') subject: string,
+  ) {
+    return this.pasaService.getMarkRangeCount({
+      academic_year: academic_year || '2025-26',
+      min: +min, max: +max,
+      exam_type, grade, section, subject,
+    });
+  }
+
   @Get('dashboard/grade/:grade')
   getGradeDashboard(
     @Param('grade') grade: string,

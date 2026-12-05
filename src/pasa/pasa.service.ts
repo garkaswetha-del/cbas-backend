@@ -7,11 +7,20 @@ import { ExamMarks } from './entities/exam-marks.entity/exam-marks.entity';
 import { Student } from '../students/entities/student.entity/student.entity';
 import { SectionsService } from '../sections/sections.service';
 import { GradeSubjectsService } from '../grade-subjects/grade-subjects.service';
+import { GradePriorMarks } from '../grade-prior-marks/entities/grade-prior-marks.entity';
 
 const safeNum = (v: any) => (v === null || v === undefined || v === '' ? null : +v);
 const avg = (arr: number[]) => arr.length ? +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2) : 0;
 
 const EXAM_ORDER = ['FA1', 'FA2', 'SA1', 'FA3', 'FA4', 'SA2', 'Custom'];
+const PASS_THRESHOLD = 33;
+
+function previousAcademicYear(year: string): string {
+  const startYr = parseInt((year || '').split('-')[0], 10);
+  if (!startYr) return year;
+  const prevStart = startYr - 1;
+  return `${prevStart}-${String(prevStart + 1).slice(2)}`;
+}
 
 @Injectable()
 export class PasaService {
@@ -19,6 +28,7 @@ export class PasaService {
     @InjectRepository(ExamConfig) private configRepo: Repository<ExamConfig>,
     @InjectRepository(ExamMarks) private marksRepo: Repository<ExamMarks>,
     @InjectRepository(Student) private studentRepo: Repository<Student>,
+    @InjectRepository(GradePriorMarks) private priorMarksRepo: Repository<GradePriorMarks>,
     private sectionsService: SectionsService,
     private gradeSubjectsService: GradeSubjectsService,
   ) {}
@@ -312,16 +322,60 @@ export class PasaService {
 
     const grades = [...new Set(allMarks.map(m => m.grade))].sort();
     const subjects = [...new Set(allMarks.map(m => m.subject))].sort();
+    const assessed = allMarks.filter(m => !m.is_absent && m.percentage !== null);
 
-    const gradeSummary = grades.map(grade => {
-      const gm = allMarks.filter(m => m.grade === grade && !m.is_absent && m.percentage !== null);
-      return { grade, avg: avg(gm.map(m => +(m.percentage ?? 0))), count: gm.length };
-    });
+    const gradeSummary = grades
+      .map(grade => {
+        const gm = assessed.filter(m => m.grade === grade);
+        return { grade, avg: avg(gm.map(m => +(m.percentage ?? 0))), count: gm.length };
+      })
+      .sort((a, b) => b.avg - a.avg);
 
-    const subjectSummary = subjects.map(sub => {
-      const sm = allMarks.filter(m => m.subject === sub && !m.is_absent && m.percentage !== null);
-      return { subject: sub, avg: avg(sm.map(m => +(m.percentage ?? 0))), count: sm.length };
+    const subjectSummary = subjects
+      .map(sub => {
+        const sm = assessed.filter(m => m.subject === sub);
+        return { subject: sub, avg: avg(sm.map(m => +(m.percentage ?? 0))), count: sm.length };
+      })
+      .sort((a, b) => b.avg - a.avg);
+
+    // Overall average and pass rate across every assessed entry
+    const overall_avg = avg(assessed.map(m => +(m.percentage ?? 0)));
+    const pass_rate = assessed.length
+      ? +((assessed.filter(m => +(m.percentage ?? 0) >= PASS_THRESHOLD).length / assessed.length) * 100).toFixed(2)
+      : 0;
+
+    // Trend across exam types for the year (ignores the exam_type filter — this IS the exam-type breakdown)
+    const examTypeWhere: any = { academic_year, is_active: true };
+    const allMarksAllExamTypes = exam_type ? await this.marksRepo.find({ where: examTypeWhere }) : allMarks;
+    const examTypeTrend = EXAM_ORDER
+      .map(et => {
+        const em = allMarksAllExamTypes.filter(m => m.exam_type === et && !m.is_absent && m.percentage !== null);
+        return em.length ? { exam_type: et, avg: avg(em.map(m => +(m.percentage ?? 0))), count: em.length } : null;
+      })
+      .filter((x): x is { exam_type: string; avg: number; count: number } => x !== null);
+
+    // Year-over-year: per subject, compare this year's avg (across grades that have both years) to last year's
+    const priorYear = previousAcademicYear(academic_year);
+    const priorRows = await this.priorMarksRepo.find({ where: { academic_year: priorYear } });
+    const gradeSubjectAvgThisYear: Record<string, number[]> = {};
+    assessed.forEach(m => {
+      const key = `${m.grade}|${m.subject}`;
+      (gradeSubjectAvgThisYear[key] ||= []).push(+(m.percentage ?? 0));
     });
+    const yoySubjectMap: Record<string, { this_year: number[]; prior_year: number[] }> = {};
+    priorRows.forEach(p => {
+      const key = `${p.grade}|${p.subject}`;
+      const thisYearVals = gradeSubjectAvgThisYear[key];
+      if (!thisYearVals?.length) return; // only compare where we have both years for that grade+subject
+      if (!yoySubjectMap[p.subject]) yoySubjectMap[p.subject] = { this_year: [], prior_year: [] };
+      yoySubjectMap[p.subject].this_year.push(avg(thisYearVals));
+      yoySubjectMap[p.subject].prior_year.push(+p.average_percentage);
+    });
+    const yearOverYear = Object.entries(yoySubjectMap).map(([subject, { this_year, prior_year }]) => {
+      const thisYearAvg = avg(this_year);
+      const priorYearAvg = avg(prior_year);
+      return { subject, this_year: thisYearAvg, prior_year: priorYearAvg, delta: +(thisYearAvg - priorYearAvg).toFixed(2) };
+    }).sort((a, b) => a.delta - b.delta);
 
     // School-wide weakest competencies
     const compMap: Record<string, { subject: string; avgs: number[] }> = {};
@@ -343,7 +397,46 @@ export class PasaService {
     return {
       academic_year, exam_type,
       total_entries: allMarks.length,
+      overall_avg, pass_rate,
+      strongest_subject: subjectSummary[0] ?? null,
+      weakest_subject: subjectSummary[subjectSummary.length - 1] ?? null,
+      strongest_grade: gradeSummary[0] ?? null,
+      weakest_grade: gradeSummary[gradeSummary.length - 1] ?? null,
+      examTypeTrend, yearOverYear, priorYear,
       gradeSummary, subjectSummary, weakCompetencies,
+    };
+  }
+
+  // ── CUSTOM MARK-RANGE QUERY (any level: school/grade/section/subject) ──
+
+  async getMarkRangeCount(params: {
+    academic_year: string;
+    min: number;
+    max: number;
+    exam_type?: string;
+    grade?: string;
+    section?: string;
+    subject?: string;
+  }) {
+    const { academic_year, min, max, exam_type, grade, section, subject } = params;
+    const where: any = { academic_year, is_active: true };
+    if (exam_type) where.exam_type = exam_type;
+    if (grade) where.grade = grade;
+    if (section) where.section = section;
+    if (subject) where.subject = subject;
+    const allMarks = await this.marksRepo.find({ where });
+    const assessed = allMarks.filter(m => !m.is_absent && m.percentage !== null);
+    const inRange = assessed.filter(m => +(m.percentage ?? 0) >= min && +(m.percentage ?? 0) <= max);
+    return {
+      min, max,
+      count_in_range: inRange.length,
+      total_assessed: assessed.length,
+      percentage: assessed.length ? +((inRange.length / assessed.length) * 100).toFixed(2) : 0,
+      students: inRange.map(m => ({
+        student_id: m.student_id, student_name: m.student_name,
+        grade: m.grade, section: m.section, subject: m.subject,
+        percentage: m.percentage,
+      })),
     };
   }
 
