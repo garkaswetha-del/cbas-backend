@@ -53,6 +53,23 @@ function getAMEBands(percentages: number[]) {
 // "X Demo" students — must never be mixed into real aggregate analytics.
 const isRealGrade = (grade: string) => !grade?.startsWith('DEMO');
 
+// Per-subject A/M/E (each subject's own band breakdown — the standard school-report form).
+function getAMEBandsPerSubject(marks: { subject: string; percentage: any }[]) {
+  const subjects = [...new Set(marks.map(m => m.subject))].sort();
+  return subjects.map(subject => ({
+    subject,
+    ...getAMEBands(marks.filter(m => m.subject === subject).map(m => +(m.percentage ?? 0))),
+  }));
+}
+
+// Per-student overall A/M/E (each student counted once, banded by their average % across all their subjects).
+function getAMEBandsPerStudent(marks: { student_id: string; percentage: any }[]) {
+  const byStudent: Record<string, number[]> = {};
+  marks.forEach(m => { (byStudent[m.student_id] ||= []).push(+(m.percentage ?? 0)); });
+  const studentAverages = Object.values(byStudent).map(scores => avg(scores));
+  return getAMEBands(studentAverages);
+}
+
 // Per-student average across whatever marks are passed in (already scoped to
 // school/grade/section by the caller) — used for toppers / needs-attention lists.
 function getStudentRankings(marks: ExamMarks[], topN = 10) {
@@ -381,13 +398,14 @@ export class PasaService {
       .filter((x): x is { exam_type: string; avg: number; count: number } => x !== null);
 
     const rankedSubjects = [...subjectSummary].sort((a, b) => b.avg_percentage - a.avg_percentage);
-    const ame = getAMEBands(assessedAll.map(m => +(m.percentage ?? 0)));
+    const amePerStudent = getAMEBandsPerStudent(assessedAll);
+    const amePerSubject = getAMEBandsPerSubject(assessedAll);
     const { total_students: uniqueStudents, toppers, needsAttention } = getStudentRankings(assessedAll, 10);
 
     return {
       grade, section, academic_year, exam_type, subjects, subjectSummary,
       unique_students_assessed: uniqueStudents,
-      overall_avg, pass_rate, ame, examTypeTrend,
+      overall_avg, pass_rate, amePerStudent, amePerSubject, examTypeTrend,
       strongest_subject: rankedSubjects[0] ? { subject: rankedSubjects[0].subject, avg: rankedSubjects[0].avg_percentage } : null,
       weakest_subject: rankedSubjects[rankedSubjects.length - 1] ? { subject: rankedSubjects[rankedSubjects.length - 1].subject, avg: rankedSubjects[rankedSubjects.length - 1].avg_percentage } : null,
       toppers, needsAttention,
@@ -477,14 +495,15 @@ export class PasaService {
       .sort((a, b) => a.avg - b.avg)
       .slice(0, 20);
 
-    const ame = getAMEBands(assessed.map(m => +(m.percentage ?? 0)));
+    const amePerStudent = getAMEBandsPerStudent(assessed);
+    const amePerSubject = getAMEBandsPerSubject(assessed);
     const { total_students, toppers, needsAttention } = getStudentRankings(assessed, 15);
 
     return {
       academic_year, exam_type,
       total_entries: allMarks.length,
       unique_students_assessed: total_students,
-      overall_avg, pass_rate, ame,
+      overall_avg, pass_rate, amePerStudent, amePerSubject,
       strongest_subject: subjectSummary[0] ?? null,
       weakest_subject: subjectSummary[subjectSummary.length - 1] ?? null,
       strongest_grade: gradeSummary[0] ?? null,
@@ -582,14 +601,15 @@ export class PasaService {
       })
       .sort((a, b) => a.delta - b.delta);
 
-    const ame = getAMEBands(assessed.map(m => +(m.percentage ?? 0)));
+    const amePerStudent = getAMEBandsPerStudent(assessed);
+    const amePerSubject = getAMEBandsPerSubject(assessed);
     const { total_students, toppers, needsAttention } = getStudentRankings(assessed, 10);
 
     return {
       grade, academic_year, exam_type,
       total_entries: allMarks.length,
       unique_students_assessed: total_students,
-      overall_avg, pass_rate, ame,
+      overall_avg, pass_rate, amePerStudent, amePerSubject,
       strongest_subject: subjectSummary[0] ?? null,
       weakest_subject: subjectSummary[subjectSummary.length - 1] ?? null,
       examTypeTrend, yearOverYear, priorYear,
