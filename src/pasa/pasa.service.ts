@@ -22,6 +22,33 @@ function previousAcademicYear(year: string): string {
   return `${prevStart}-${String(prevStart + 1).slice(2)}`;
 }
 
+// A/M/E report bands: A <33, M2 33-<60, M1 60-<80 (Total M = M1+M2), E2 80-<90, E1 90-100 (Total E = E1+E2).
+function getAMEBands(percentages: number[]) {
+  const total = percentages.length;
+  const pct = (n: number) => (total ? +((n / total) * 100).toFixed(2) : 0);
+  const countIn = (lo: number, hi: number, inclusiveHi = false) =>
+    percentages.filter(p => p >= lo && (inclusiveHi ? p <= hi : p < hi)).length;
+
+  const aCount = countIn(0, PASS_THRESHOLD);
+  const m2Count = countIn(PASS_THRESHOLD, 60);
+  const m1Count = countIn(60, 80);
+  const e2Count = countIn(80, 90);
+  const e1Count = countIn(90, 100, true);
+  const mCount = m1Count + m2Count;
+  const eCount = e1Count + e2Count;
+
+  return {
+    total,
+    A: { label: `A (<${PASS_THRESHOLD}%)`, count: aCount, percentage: pct(aCount) },
+    M2: { label: 'M2 (33-<60%)', count: m2Count, percentage: pct(m2Count) },
+    M1: { label: 'M1 (60-<80%)', count: m1Count, percentage: pct(m1Count) },
+    totalM: { label: 'Total M', count: mCount, percentage: pct(mCount) },
+    E2: { label: 'E2 (80-<90%)', count: e2Count, percentage: pct(e2Count) },
+    E1: { label: 'E1 (90-100%)', count: e1Count, percentage: pct(e1Count) },
+    totalE: { label: 'Total E', count: eCount, percentage: pct(eCount) },
+  };
+}
+
 @Injectable()
 export class PasaService {
   constructor(
@@ -394,10 +421,12 @@ export class PasaService {
       .sort((a, b) => a.avg - b.avg)
       .slice(0, 20);
 
+    const ame = getAMEBands(assessed.map(m => +(m.percentage ?? 0)));
+
     return {
       academic_year, exam_type,
       total_entries: allMarks.length,
-      overall_avg, pass_rate,
+      overall_avg, pass_rate, ame,
       strongest_subject: subjectSummary[0] ?? null,
       weakest_subject: subjectSummary[subjectSummary.length - 1] ?? null,
       strongest_grade: gradeSummary[0] ?? null,
