@@ -14,6 +14,21 @@ const avg = (arr: number[]) => arr.length ? +(arr.reduce((a, b) => a + b, 0) / a
 
 const EXAM_ORDER = ['FA1', 'FA2', 'SA1', 'FA3', 'FA4', 'SA2', 'Custom'];
 const PASS_THRESHOLD = 33;
+const FA_TYPES = ['FA1', 'FA2', 'FA3', 'FA4'];
+const SA_TYPES = ['SA1', 'SA2'];
+
+function pearsonCorrelation(xs: number[], ys: number[]): number | null {
+  const n = xs.length;
+  if (n < 2) return null;
+  const mx = avg(xs), my = avg(ys);
+  let num = 0, dx2 = 0, dy2 = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - mx, dy = ys[i] - my;
+    num += dx * dy; dx2 += dx * dx; dy2 += dy * dy;
+  }
+  if (dx2 === 0 || dy2 === 0) return null;
+  return +(num / Math.sqrt(dx2 * dy2)).toFixed(3);
+}
 
 function previousAcademicYear(year: string): string {
   const startYr = parseInt((year || '').split('-')[0], 10);
@@ -482,6 +497,22 @@ export class PasaService {
       })
       .sort((a, b) => b.avg - a.avg);
 
+    // Is a subject weak school-wide, or only in specific grades?
+    const subjectDifficultyByGrade = subjects.map(subject => {
+      const gradeAvgs = grades
+        .map(grade => {
+          const vals = assessed.filter(m => m.subject === subject && m.grade === grade).map(m => +(m.percentage ?? 0));
+          return { grade, avg: vals.length ? avg(vals) : null, count: vals.length };
+        })
+        .filter(g => g.count > 0);
+      const avgs = gradeAvgs.map(g => g.avg as number);
+      return {
+        subject, gradeAvgs,
+        overallAvg: avg(avgs),
+        weakEverywhere: avgs.length > 0 && avgs.every(a => a < 60),
+      };
+    }).sort((a, b) => a.overallAvg - b.overallAvg);
+
     // Overall average and pass rate across every assessed entry
     const overall_avg = avg(assessed.map(m => +(m.percentage ?? 0)));
     const pass_rate = assessed.length
@@ -544,6 +575,27 @@ export class PasaService {
     const amePerSubject = getAMEBandsPerSubject(assessed);
     const { total_students, toppers, needsAttention } = getStudentRankings(assessed, 15);
 
+    // FA-vs-SA correlation: does formative performance predict summative performance?
+    // Needs every exam type regardless of the exam_type filter, so re-fetch if one was applied.
+    const allMarksForCorrelation = exam_type
+      ? (await this.marksRepo.find({ where: { academic_year, is_active: true } })).filter(m => isRealGrade(m.grade))
+      : allMarks;
+    const byStudentFA: Record<string, number[]> = {};
+    const byStudentSA: Record<string, number[]> = {};
+    allMarksForCorrelation.filter(m => !m.is_absent && m.percentage !== null).forEach(m => {
+      const p = +(m.percentage ?? 0);
+      if (FA_TYPES.includes(m.exam_type)) (byStudentFA[m.student_id] ||= []).push(p);
+      if (SA_TYPES.includes(m.exam_type)) (byStudentSA[m.student_id] ||= []).push(p);
+    });
+    const pairedStudentIds = Object.keys(byStudentFA).filter(id => byStudentSA[id]?.length);
+    const faAvgs = pairedStudentIds.map(id => avg(byStudentFA[id]));
+    const saAvgs = pairedStudentIds.map(id => avg(byStudentSA[id]));
+    const faVsSaCorrelation = {
+      students_with_both: pairedStudentIds.length,
+      correlation: pairedStudentIds.length >= 2 ? pearsonCorrelation(faAvgs, saAvgs) : null,
+      note: pairedStudentIds.length < 2 ? 'Not enough students have both FA and SA marks recorded yet to compute a correlation.' : null,
+    };
+
     return {
       academic_year, exam_type,
       total_entries: allMarks.length,
@@ -554,6 +606,7 @@ export class PasaService {
       strongest_grade: gradeSummary[0] ?? null,
       weakest_grade: gradeSummary[gradeSummary.length - 1] ?? null,
       examTypeTrend, yearOverYear, priorYear,
+      subjectDifficultyByGrade, faVsSaCorrelation,
       toppers, needsAttention,
       gradeSummary, subjectSummary, weakCompetencies,
     };
@@ -646,6 +699,39 @@ export class PasaService {
       })
       .sort((a, b) => a.delta - b.delta);
 
+    // Most-improved section: current selected exam type vs the one immediately before it
+    let mostImprovedSections: { section: string; previous_avg: number; current_avg: number; delta: number }[] | null = null;
+    let mostImprovedNote: string | null = null;
+    if (exam_type) {
+      const idx = EXAM_ORDER.indexOf(exam_type);
+      if (idx > 0) {
+        const prevExamType = EXAM_ORDER[idx - 1];
+        const currentBySection: Record<string, number[]> = {};
+        const prevBySection: Record<string, number[]> = {};
+        allExamTypesForGrade.filter(m => !m.is_absent && m.percentage !== null).forEach(m => {
+          const p = +(m.percentage ?? 0);
+          if (m.exam_type === exam_type) (currentBySection[m.section] ||= []).push(p);
+          if (m.exam_type === prevExamType) (prevBySection[m.section] ||= []).push(p);
+        });
+        const sectionsWithBoth = Object.keys(currentBySection).filter(s => prevBySection[s]?.length);
+        if (sectionsWithBoth.length) {
+          mostImprovedSections = sectionsWithBoth
+            .map(section => {
+              const previous_avg = avg(prevBySection[section]);
+              const current_avg = avg(currentBySection[section]);
+              return { section, previous_avg, current_avg, delta: +(current_avg - previous_avg).toFixed(2) };
+            })
+            .sort((a, b) => b.delta - a.delta);
+        } else {
+          mostImprovedNote = `No section has marks recorded for both ${prevExamType} and ${exam_type} yet.`;
+        }
+      } else {
+        mostImprovedNote = `${exam_type} is the first exam type of the year — nothing to compare it against.`;
+      }
+    } else {
+      mostImprovedNote = 'Select a specific exam type (not "All") to see section improvement vs the previous exam.';
+    }
+
     const amePerStudent = getAMEBandsPerStudent(assessed);
     const amePerSubject = getAMEBandsPerSubject(assessed);
     const { total_students, toppers, needsAttention } = getStudentRankings(assessed, 10);
@@ -658,6 +744,7 @@ export class PasaService {
       strongest_subject: subjectSummary[0] ?? null,
       weakest_subject: subjectSummary[subjectSummary.length - 1] ?? null,
       examTypeTrend, yearOverYear, priorYear,
+      mostImprovedSections, mostImprovedNote,
       toppers, needsAttention,
       sectionSummary, subjectSummary,
     };
