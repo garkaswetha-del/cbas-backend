@@ -94,8 +94,10 @@ export class PasaController {
   getSchoolDashboard(
     @Query('academic_year') academic_year: string,
     @Query('exam_type') exam_type: string,
+    @Query('grades') grades: string,
   ) {
-    return this.pasaService.getSchoolDashboard(academic_year || '2025-26', exam_type);
+    const gradesFilter = grades ? grades.split(',').filter(Boolean) : undefined;
+    return this.pasaService.getSchoolDashboard(academic_year || '2025-26', exam_type, gradesFilter);
   }
 
   @Get('dashboard/range')

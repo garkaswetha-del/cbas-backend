@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { normalizeSubject } from '../common/utils';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { ExamConfig } from './entities/exam-config.entity/exam-config.entity';
 import { ExamMarks } from './entities/exam-marks.entity/exam-marks.entity';
 import { Student } from '../students/entities/student.entity/student.entity';
@@ -474,9 +474,10 @@ export class PasaService {
 
   // ── DASHBOARD: SCHOOL ────────────────────────────────────────
 
-  async getSchoolDashboard(academic_year: string, exam_type?: string) {
+  async getSchoolDashboard(academic_year: string, exam_type?: string, gradesFilter?: string[]) {
     const where: any = { academic_year, is_active: true };
     if (exam_type) where.exam_type = exam_type;
+    if (gradesFilter?.length) where.grade = In(gradesFilter);
     const allMarks = (await this.marksRepo.find({ where })).filter(m => isRealGrade(m.grade));
 
     const grades = [...new Set(allMarks.map(m => m.grade))].sort();
@@ -521,6 +522,7 @@ export class PasaService {
 
     // Trend across exam types for the year (ignores the exam_type filter — this IS the exam-type breakdown)
     const examTypeWhere: any = { academic_year, is_active: true };
+    if (gradesFilter?.length) examTypeWhere.grade = In(gradesFilter);
     const allMarksAllExamTypes = exam_type
       ? (await this.marksRepo.find({ where: examTypeWhere })).filter(m => isRealGrade(m.grade))
       : allMarks;
@@ -533,7 +535,9 @@ export class PasaService {
 
     // Year-over-year: per subject, compare this year's avg (across grades that have both years) to last year's
     const priorYear = previousAcademicYear(academic_year);
-    const priorRows = await this.priorMarksRepo.find({ where: { academic_year: priorYear } });
+    const priorWhere: any = { academic_year: priorYear };
+    if (gradesFilter?.length) priorWhere.grade = In(gradesFilter);
+    const priorRows = await this.priorMarksRepo.find({ where: priorWhere });
     const gradeSubjectAvgThisYear: Record<string, number[]> = {};
     assessed.forEach(m => {
       const key = `${m.grade}|${m.subject}`;
@@ -577,8 +581,10 @@ export class PasaService {
 
     // FA-vs-SA correlation: does formative performance predict summative performance?
     // Needs every exam type regardless of the exam_type filter, so re-fetch if one was applied.
+    const correlationWhere: any = { academic_year, is_active: true };
+    if (gradesFilter?.length) correlationWhere.grade = In(gradesFilter);
     const allMarksForCorrelation = exam_type
-      ? (await this.marksRepo.find({ where: { academic_year, is_active: true } })).filter(m => isRealGrade(m.grade))
+      ? (await this.marksRepo.find({ where: correlationWhere })).filter(m => isRealGrade(m.grade))
       : allMarks;
     const byStudentFA: Record<string, number[]> = {};
     const byStudentSA: Record<string, number[]> = {};
@@ -598,6 +604,7 @@ export class PasaService {
 
     return {
       academic_year, exam_type,
+      scoped_to_grades: gradesFilter?.length ? gradesFilter : null,
       total_entries: allMarks.length,
       unique_students_assessed: total_students,
       overall_avg, pass_rate, amePerStudent, amePerSubject,
