@@ -42,6 +42,9 @@ export class HrApplicant {
   @Column({ nullable: true }) source_portal: string;
   // data URI (same pattern the app already uses for photos) — survives redeploys, no object storage needed
   @Column({ nullable: true, type: 'text' }) resume_file: string;
+  // data URI, uploaded once at application stage — shown everywhere the candidate appears
+  // through the rest of the hiring process (interviews, induction, joining).
+  @Column({ nullable: true, type: 'text' }) photo: string;
   // base64 PDF, same data-URI pattern — auto-generated the moment a candidate is selected
   @Column({ nullable: true, type: 'text' }) appointment_letter: string;
   @Column({ type: 'jsonb', default: {} }) extra_json: Record<string, any>;
