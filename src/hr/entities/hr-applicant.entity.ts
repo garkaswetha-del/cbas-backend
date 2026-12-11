@@ -35,6 +35,10 @@ export class HrApplicant {
   // candidates onboard via a cross-branch API call to that campus's own backend.
   @Column({ nullable: true }) branch: string;
 
+  // Groups candidates interviewed together so interviewers don't need to be re-typed per
+  // candidate — see HrBatch for the default interviewer roster this pulls from.
+  @Column({ nullable: true }) batch_id: string;
+
   @Column({ nullable: true }) source_portal: string;
   // data URI (same pattern the app already uses for photos) — survives redeploys, no object storage needed
   @Column({ nullable: true, type: 'text' }) resume_file: string;
