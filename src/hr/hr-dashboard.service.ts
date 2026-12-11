@@ -15,9 +15,12 @@ export class HrDashboardService {
     @InjectRepository(HrInterview) private interviewRepo: Repository<HrInterview>,
   ) {}
 
-  async getSummary() {
-    const applicants = await this.applicantRepo.find();
-    const interviews = await this.interviewRepo.find();
+  async getSummary(batch_id?: string) {
+    const allApplicants = await this.applicantRepo.find();
+    const applicants = batch_id ? allApplicants.filter(a => a.batch_id === batch_id) : allApplicants;
+    const applicantIds = new Set(applicants.map(a => a.id));
+    const allInterviews = await this.interviewRepo.find();
+    const interviews = batch_id ? allInterviews.filter(i => applicantIds.has(i.applicant_id)) : allInterviews;
 
     const byBranch: Record<string, number> = {};
     const bySubject: Record<string, number> = {};
