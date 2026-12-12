@@ -54,6 +54,15 @@ export class HrApplicant {
   @Column({ nullable: true, type: 'timestamp' }) shortlisted_at: Date | null;
   @Column({ nullable: true, type: 'text' }) shortlist_notes: string;
 
+  // Application-stage verification checks — each manually ticked by admin, with
+  // its own free-text comment.
+  @Column({ default: false }) background_verified: boolean;
+  @Column({ nullable: true, type: 'text' }) background_verified_notes: string;
+  @Column({ default: false }) salary_slip_verified: boolean;
+  @Column({ nullable: true, type: 'text' }) salary_slip_verified_notes: string;
+  @Column({ default: false }) previous_employer_verified: boolean;
+  @Column({ nullable: true, type: 'text' }) previous_employer_verified_notes: string;
+
   // applied -> shortlisted -> interview_scheduled -> interviewed -> selected|rejected -> hired
   @Column({ default: 'applied' }) stage: string;
   // set once "Select" creates their induction/teacher login
