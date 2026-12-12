@@ -41,6 +41,9 @@ export class HrInterview {
   @Column({ nullable: true, type: 'timestamp' }) oral_notified_at: Date | null;
   @Column({ type: 'boolean', nullable: true }) oral_attended: boolean | null;
   @Column({ nullable: true, type: 'text' }) oral_notes: string;
+  // Tags picked from the shared HrRemark list (e.g. "Good communication", "Pending") —
+  // separate from oral_notes free text; admin can attach more than one over time.
+  @Column({ type: 'simple-array', nullable: true }) oral_remarks: string[];
   // HR override to unlock Demo even though Oral was marked absent
   @Column({ default: false }) oral_proceed_anyway: boolean;
   @Column({ type: 'decimal', precision: 6, scale: 2, nullable: true }) oral_marks: number;

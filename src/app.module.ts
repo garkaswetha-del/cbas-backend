@@ -69,6 +69,7 @@ import { HrInterview } from './hr/entities/hr-interview.entity';
 import { HrInductionVideo } from './hr/entities/hr-induction-video.entity';
 import { HrInductionProgress } from './hr/entities/hr-induction-progress.entity';
 import { HrBatch } from './hr/entities/hr-batch.entity';
+import { HrRemark } from './hr/entities/hr-remark.entity';
 
 @Module({
   imports: [
@@ -87,7 +88,7 @@ import { HrBatch } from './hr/entities/hr-batch.entity';
           AuditLog,
           Teacher, TimetablePeriod, PermanentExceptionTeacher, DailyAbsenceRecord,
           TeacherModuleStep, GradePriorMarks, GradeSubjectGoal,
-          HrApplicant, HrInterview, HrInductionVideo, HrInductionProgress, HrBatch,
+          HrApplicant, HrInterview, HrInductionVideo, HrInductionProgress, HrBatch, HrRemark,
         ];
         const syncSchema = config.get<string>('TYPEORM_SYNC') === 'true';
         // Defaults to true everywhere (unchanged production behavior). Set

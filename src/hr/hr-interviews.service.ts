@@ -113,7 +113,7 @@ export class HrInterviewsService {
 
   async saveScores(id: string, scores: {
     written_marks?: number; written_max?: number; written_notes?: string;
-    oral_marks?: number; oral_max?: number; oral_notes?: string;
+    oral_marks?: number; oral_max?: number; oral_notes?: string; oral_remarks?: string[];
     demo_marks?: number; demo_max?: number; demo_notes?: string;
   }) {
     await this.repo.update(id, scores);
