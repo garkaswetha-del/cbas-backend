@@ -30,6 +30,9 @@ export class HrApplicant {
   // questions. simple-array stores this as comma-separated text — a single value round-trips
   // identically to the old plain-string column, so no migration was needed for existing rows.
   @Column({ type: 'simple-array', nullable: true }) school_stage: string[];
+  // Finer-grained than school_stage (e.g. "Grade 3" within Preparatory) — same
+  // canonical grade sequence used by grade-prior-marks/grade-subjects elsewhere.
+  @Column({ type: 'simple-array', nullable: true }) grade: string[];
   // Which campus this candidate applied to — "Nanjangudu" or "KR Nagar". This backend is the
   // shared HR home for both; on selection, Nanjangudu candidates onboard locally, KR Nagar
   // candidates onboard via a cross-branch API call to that campus's own backend.
