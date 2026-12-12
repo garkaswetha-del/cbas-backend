@@ -128,8 +128,13 @@ export class HrInductionService {
     return this.progressRepo.findOne({ where: { id: progress.id } });
   }
 
-  // All of a candidate's assigned videos complete?
+  // All of a candidate's assigned videos complete? A manual admin override, if
+  // set, decides this regardless of actual video progress.
   async isInductionComplete(user_id: string): Promise<boolean> {
+    const applicant = await this.applicantRepo.findOne({ where: { user_id } });
+    if (applicant?.induction_override !== null && applicant?.induction_override !== undefined) {
+      return applicant.induction_override;
+    }
     const rows = await this.progressRepo.find({ where: { user_id } });
     if (rows.length === 0) return false;
     return rows.every(r => r.completed);

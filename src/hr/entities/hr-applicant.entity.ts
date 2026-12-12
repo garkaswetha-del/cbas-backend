@@ -59,6 +59,11 @@ export class HrApplicant {
   // set once "Select" creates their induction/teacher login
   @Column({ nullable: true }) user_id: string;
 
+  // Manual admin override of induction completion — null means "go by video
+  // completion" (the default); true/false means the admin has overridden it and
+  // that decides the final status regardless of video progress.
+  @Column({ type: 'boolean', nullable: true }) induction_override: boolean | null;
+
   // Set manually by HR once the candidate has actually reported for duty — separate
   // from "selected" (the interview decision) since there's often a gap between the
   // two. The appointment letter is only generated once this is ticked.
