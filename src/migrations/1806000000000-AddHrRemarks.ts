@@ -11,13 +11,13 @@ export class AddHrRemarks1806000000000 implements MigrationInterface {
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "hr_remarks" (
         "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "text" character varying NOT NULL,
+        "text" character varying NOT NULL UNIQUE,
         "created_at" TIMESTAMP NOT NULL DEFAULT now()
       )
     `);
     for (const text of DEFAULT_REMARKS) {
       await queryRunner.query(
-        `INSERT INTO "hr_remarks" ("text") SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM "hr_remarks" WHERE "text" = $1)`,
+        `INSERT INTO "hr_remarks" ("text") VALUES ($1::character varying) ON CONFLICT ("text") DO NOTHING`,
         [text],
       );
     }
