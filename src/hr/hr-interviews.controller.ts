@@ -20,6 +20,12 @@ export class HrInterviewsController {
     return this.service.findByApplicant(applicant_id);
   }
 
+  // Candidate demo(s) assigned to this teacher that they haven't submitted yet
+  @Get('demo-assigned/:user_id')
+  findDemoAssignedPending(@Param('user_id') user_id: string) {
+    return this.service.findDemoAssignedPending(user_id);
+  }
+
   @Post('schedule')
   schedule(@Body() body: { applicant_id: string; round: 'written' | 'oral' | 'demo'; interview_date: string; slot_time?: string; interviewer_name?: string; scheduled_by?: string }) {
     return this.service.schedule(body);

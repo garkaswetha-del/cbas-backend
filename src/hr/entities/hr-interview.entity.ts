@@ -59,6 +59,14 @@ export class HrInterview {
   @Column({ nullable: true, type: 'text' }) demo_notes: string;
   @Column({ type: 'decimal', precision: 6, scale: 2, nullable: true }) demo_marks: number;
   @Column({ type: 'decimal', precision: 6, scale: 2, nullable: true }) demo_max: number;
+  // Which teacher login (an existing TEACHER account) is assigned to evaluate THIS
+  // candidate's demo — distinct from demo_interviewer (free-text display name/batch
+  // default). Set, that teacher's login shows a restricted "Demo Evaluation" tab for
+  // just this candidate until they submit, via demo_criteria_results below.
+  @Column({ nullable: true }) demo_evaluator_user_id: string;
+  // {criterionText: boolean} against the shared, HR-editable HrDemoCriterion list —
+  // null/unset means not yet submitted by the assigned evaluator.
+  @Column({ type: 'jsonb', nullable: true }) demo_criteria_results: Record<string, boolean> | null;
 
   // pending -> selected | rejected | hold
   @Column({ default: 'pending' }) result: string;

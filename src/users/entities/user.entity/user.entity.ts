@@ -8,6 +8,7 @@ export enum UserRole {
   AHM = 'ahm',
   OFFICE = 'office',
   HR = 'hr',
+  CHAIRMAN = 'chairman',
 }
 
 @Entity('users')

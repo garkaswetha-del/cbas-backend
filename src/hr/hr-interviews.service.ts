@@ -64,6 +64,17 @@ export class HrInterviewsService {
     return this.repo.find({ where: { applicant_id }, order: { created_at: 'DESC' } });
   }
 
+  // Candidate demo(s) assigned to this teacher that they haven't submitted yet — drives
+  // the restricted "Demo Evaluation" tab that appears/disappears on their own login.
+  async findDemoAssignedPending(user_id: string) {
+    return this.repo
+      .createQueryBuilder('i')
+      .leftJoinAndMapOne('i.applicant', HrApplicant, 'a', 'a.id = i.applicant_id')
+      .where('i.demo_evaluator_user_id = :user_id', { user_id })
+      .andWhere('i.demo_criteria_results IS NULL')
+      .getMany();
+  }
+
   // Written/Oral/Demo are each scheduled, notified, and marked attended independently —
   // they're often conducted on different days, and the next round only opens up in
   // the UI once the previous one's attendance has been recorded.

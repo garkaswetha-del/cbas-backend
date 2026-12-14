@@ -10,6 +10,9 @@ import { HrBatchesController } from './hr-batches.controller';
 import { HrRemark } from './entities/hr-remark.entity';
 import { HrRemarksService } from './hr-remarks.service';
 import { HrRemarksController } from './hr-remarks.controller';
+import { HrDemoCriterion } from './entities/hr-demo-criterion.entity';
+import { HrDemoCriteriaService } from './hr-demo-criteria.service';
+import { HrDemoCriteriaController } from './hr-demo-criteria.controller';
 import { HrApplicantsService } from './hr-applicants.service';
 import { HrApplicantsController } from './hr-applicants.controller';
 import { HrInterviewsService } from './hr-interviews.service';
@@ -26,10 +29,10 @@ import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([HrApplicant, HrInterview, HrInductionVideo, HrInductionProgress, HrBatch, HrRemark]),
+    TypeOrmModule.forFeature([HrApplicant, HrInterview, HrInductionVideo, HrInductionProgress, HrBatch, HrRemark, HrDemoCriterion]),
     UsersModule,
   ],
-  controllers: [HrApplicantsController, HrInterviewsController, HrInductionController, HrIntakeController, HrDashboardController, HrBatchesController, HrRemarksController],
-  providers: [HrApplicantsService, HrInterviewsService, HrInductionService, HrResumeParserService, HrIntakeService, HrAppointmentLetterService, HrDashboardService, HrBatchesService, HrRemarksService],
+  controllers: [HrApplicantsController, HrInterviewsController, HrInductionController, HrIntakeController, HrDashboardController, HrBatchesController, HrRemarksController, HrDemoCriteriaController],
+  providers: [HrApplicantsService, HrInterviewsService, HrInductionService, HrResumeParserService, HrIntakeService, HrAppointmentLetterService, HrDashboardService, HrBatchesService, HrRemarksService, HrDemoCriteriaService],
 })
 export class HrModule {}
