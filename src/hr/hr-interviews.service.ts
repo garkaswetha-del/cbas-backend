@@ -78,7 +78,7 @@ export class HrInterviewsService {
   // Written/Oral/Demo are each scheduled, notified, and marked attended independently —
   // they're often conducted on different days, and the next round only opens up in
   // the UI once the previous one's attendance has been recorded.
-  async schedule(data: { applicant_id: string; round: 'written' | 'oral' | 'demo'; interview_date: string; slot_time?: string; interviewer_name?: string; scheduled_by?: string }) {
+  async schedule(data: { applicant_id: string; round: 'written' | 'oral' | 'demo'; interview_date: string; slot_time?: string; interviewer_name?: string; scheduled_by?: string; demo_evaluator_user_id?: string }) {
     const applicant = await this.getApplicant(data.applicant_id);
     const existing = await this.repo.findOne({ where: { applicant_id: data.applicant_id } });
     const patch: Partial<HrInterview> = {
@@ -86,6 +86,11 @@ export class HrInterviewsService {
       [`${data.round}_time`]: data.slot_time,
       [`${data.round}_interviewer`]: data.interviewer_name,
     } as any;
+    // Demo round: the "interviewer" IS the assigned evaluator teacher — set both
+    // together at scheduling time instead of assigning the evaluator separately later.
+    if (data.round === 'demo' && data.demo_evaluator_user_id !== undefined) {
+      (patch as any).demo_evaluator_user_id = data.demo_evaluator_user_id;
+    }
     let interview: HrInterview;
     if (existing) {
       await this.repo.update(existing.id, patch);

@@ -27,7 +27,7 @@ export class HrInterviewsController {
   }
 
   @Post('schedule')
-  schedule(@Body() body: { applicant_id: string; round: 'written' | 'oral' | 'demo'; interview_date: string; slot_time?: string; interviewer_name?: string; scheduled_by?: string }) {
+  schedule(@Body() body: { applicant_id: string; round: 'written' | 'oral' | 'demo'; interview_date: string; slot_time?: string; interviewer_name?: string; scheduled_by?: string; demo_evaluator_user_id?: string }) {
     return this.service.schedule(body);
   }
 

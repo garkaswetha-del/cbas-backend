@@ -40,7 +40,11 @@ export class HrApplicant {
 
   // Groups candidates interviewed together so interviewers don't need to be re-typed per
   // candidate — see HrBatch for the default interviewer roster this pulls from.
+  // Superseded by batch_date below (kept, unused, so existing assignments aren't lost).
   @Column({ nullable: true }) batch_id: string;
+  // Replaces batch_id/HrBatch — grouping candidates interviewed together is now just a
+  // plain date HR assigns directly, no separate named-batch entity needed.
+  @Column({ nullable: true, type: 'date' }) batch_date: string;
 
   @Column({ nullable: true }) source_portal: string;
   // data URI (same pattern the app already uses for photos) — survives redeploys, no object storage needed
