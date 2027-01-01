@@ -52,6 +52,8 @@ export class HrApplicant {
   // data URI, uploaded once at application stage — shown everywhere the candidate appears
   // through the rest of the hiring process (interviews, induction, joining).
   @Column({ nullable: true, type: 'text' }) photo: string;
+  // data URI — softcopy of the candidate's filled paper application form, same pattern as resume_file
+  @Column({ nullable: true, type: 'text' }) application_form_file: string;
   // base64 PDF, same data-URI pattern — auto-generated the moment a candidate is selected
   @Column({ nullable: true, type: 'text' }) appointment_letter: string;
   @Column({ type: 'jsonb', default: {} }) extra_json: Record<string, any>;

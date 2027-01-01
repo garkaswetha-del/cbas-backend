@@ -32,6 +32,8 @@ export class HrInterview {
   @Column({ default: false }) written_proceed_anyway: boolean;
   @Column({ type: 'decimal', precision: 6, scale: 2, nullable: true }) written_marks: number;
   @Column({ type: 'decimal', precision: 6, scale: 2, nullable: true }) written_max: number;
+  // data URI — softcopy of the candidate's written-test answer sheet, same pattern as HrApplicant.resume_file
+  @Column({ nullable: true, type: 'text' }) written_test_file: string;
 
   // ── Oral round ──
   @Column({ type: 'date', nullable: true }) oral_date: string;
