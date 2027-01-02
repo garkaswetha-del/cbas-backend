@@ -71,6 +71,12 @@ import { HrInductionProgress } from './hr/entities/hr-induction-progress.entity'
 import { HrBatch } from './hr/entities/hr-batch.entity';
 import { HrRemark } from './hr/entities/hr-remark.entity';
 import { HrDemoCriterion } from './hr/entities/hr-demo-criterion.entity';
+import { UniformModule } from './uniform/uniform.module';
+import { UniformStudent } from './uniform/entities/uniform-student.entity';
+import { UniformStock } from './uniform/entities/uniform-stock.entity';
+import { UniformDistribution } from './uniform/entities/uniform-distribution.entity';
+import { UniformAdditional } from './uniform/entities/uniform-additional.entity';
+import { UniformExchange } from './uniform/entities/uniform-exchange.entity';
 
 @Module({
   imports: [
@@ -90,6 +96,7 @@ import { HrDemoCriterion } from './hr/entities/hr-demo-criterion.entity';
           Teacher, TimetablePeriod, PermanentExceptionTeacher, DailyAbsenceRecord,
           TeacherModuleStep, GradePriorMarks, GradeSubjectGoal,
           HrApplicant, HrInterview, HrInductionVideo, HrInductionProgress, HrBatch, HrRemark, HrDemoCriterion,
+          UniformStudent, UniformStock, UniformDistribution, UniformAdditional, UniformExchange,
         ];
         const syncSchema = config.get<string>('TYPEORM_SYNC') === 'true';
         // Defaults to true everywhere (unchanged production behavior). Set
@@ -162,6 +169,7 @@ import { HrDemoCriterion } from './hr/entities/hr-demo-criterion.entity';
     LessonPlansModule,
     GradePriorMarksModule,
     HrModule,
+    UniformModule,
   ],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: AuditLogInterceptor },
